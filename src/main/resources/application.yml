@@ -1,0 +1,47 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: brb
+  datasource:
+    # Local: an H2 file in ./data. Production: set DB_URL to a PostgreSQL JDBC URL (see DEPLOY_zh.md).
+    url: ${DB_URL:jdbc:h2:file:./data/brb;MODE=PostgreSQL}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5   # free database plans allow only a few connections
+  jpa:
+    hibernate:
+      ddl-auto: none   # Flyway owns the schema (src/main/resources/db/migration)
+    open-in-view: false
+  flyway:
+    enabled: true
+  # Email is optional. Production uses the Brevo HTTP API (BREVO_API_KEY below), because many free
+  # hosts block SMTP ports. For local SMTP instead, set SPRING_MAIL_HOST / _USERNAME / _PASSWORD.
+  # With neither, emails are printed to the log.
+  mail:
+    port: ${MAIL_PORT:587}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+app:
+  # Secret for YOUR control endpoints (/api/owner/**). Set via env var OWNER_TOKEN.
+  owner-token: ${OWNER_TOKEN:}
+  # Key inside the link you share with him (/api/view/**). Set via env var VIEWER_KEY.
+  viewer-key: ${VIEWER_KEY:}
+  # After a focus session ends, show "just finished, replying soon" for this long.
+  just-finished-minutes: 10
+  # Names used on the pages and in emails.
+  display-name: ${DISPLAY_NAME:Latte}
+  partner-name: ${PARTNER_NAME:Your partner}
+  # Time zone used when writing dates in emails.
+  timezone: ${APP_TIMEZONE:Australia/Sydney}
+  # Public address of the site, e.g. https://brb.lattecosmos.com — used for links in emails (optional).
+  public-url: ${PUBLIC_URL:}
+  # "From" address for emails (must be a verified sender in Brevo); defaults to the SMTP username.
+  mail-from: ${MAIL_FROM:}
+  mail-from-name: ${MAIL_FROM_NAME:brb}
+  # API key from Brevo (SMTP & API → API keys). When set, emails go through Brevo's HTTPS API.
+  brevo-api-key: ${BREVO_API_KEY:}

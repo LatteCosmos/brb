@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>我的状态 · 控制台</title>
+  <meta name="theme-color" content="#ffeef3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="我的状态">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="icon" href="/icons/icon-180.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 650; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { padding: 9px 12px; border-radius: 999px; font-weight: 600; }
+    .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .act { padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .act .em { font-size: 24px; }
+    .act.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .privacy { display: grid; gap: 8px; }
+    .privacy button { text-align: left; font-weight: 600; }
+    .privacy button small { display: block; font-weight: 500; color: var(--muted); margin-top: 2px; }
+    .privacy button.on { outline: 2px solid var(--ink); }
+    .preview { display: flex; gap: 14px; align-items: center; }
+    .preview .txt { flex: 1; min-width: 0; }
+    .preview .he { font-size: 12px; color: var(--muted); }
+    .preview .hl { font-size: 19px; font-weight: 750; margin: 2px 0; }
+    .preview .rp { font-size: 14px; }
+    .mine { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px; }
+    .poke { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .poke:last-child { border-bottom: 0; }
+    .poke time { color: var(--muted); font-size: 12px; margin-left: 6px; }
+    .banner { background: #2f2a33; color: #fff; }
+    .banner .row { margin-top: 10px; }
+    .stack > * + * { margin-top: 16px; }
+    code { font-size: 12px; word-break: break-all; }
+  </style>
+</head>
+<body data-scene="IDLE">
+<main class="wrap">
+
+  <!-- 第一次打开：输入 owner token -->
+  <section class="card hidden" id="loginCard">
+    <h2>输入你的 owner token</h2>
+    <p class="muted">启动后端时设置的 OWNER_TOKEN（没设置的话，在启动日志里能找到临时生成的那个）。只保存在这个浏览器里。</p>
+    <input type="password" id="tokenInput" placeholder="OWNER_TOKEN">
+    <button class="primary full" style="margin-top:10px" id="tokenSave">进入</button>
+  </section>
+
+  <div id="app" class="hidden">
+
+    <!-- 时间到了的提醒 -->
+    <section class="card banner hidden" id="timeUp">
+      <strong>⏰ 时间到啦！要回一下消息吗？</strong>
+      <div class="muted" id="timeUpPokes" style="color:#d9d4e0"></div>
+      <div class="row">
+        <button data-extend="15">续 15 分钟</button>
+        <button data-extend="25">续 25 分钟</button>
+        <button id="timeUpEnd">结束，去回消息</button>
+      </div>
+    </section>
+
+    <!-- 他现在看到的 -->
+    <section class="card">
+      <h2>👀 他现在看到的</h2>
+      <div class="preview">
+        <div class="stage small" id="stage" data-scene="IDLE">
+          <div class="memoji" id="avatar" aria-hidden="true"></div>
+          <div class="bubble" id="bubble">☁️</div>
+        </div>
+        <div class="txt">
+          <div class="he">（他的页面是英文）</div>
+          <div class="hl" id="heHeadline">…</div>
+          <div class="rp" id="heReply"></div>
+        </div>
+      </div>
+      <div class="mine" id="mine"></div>
+      <div class="row hidden" id="runningActions" style="margin-top:10px">
+        <button data-extend="15">+15 分钟</button>
+        <button data-extend="25">+25 分钟</button>
+        <button id="endBtn">提前结束</button>
+      </div>
+    </section>
+
+    <!-- 设置新状态 -->
+    <section class="card stack">
+      <div>
+        <h2>1. 在做什么</h2>
+        <div class="grid3" id="activities"></div>
+      </div>
+      <div>
+        <h2>2. 多久</h2>
+        <div class="chips" id="durations"></div>
+      </div>
+      <div>
+        <h2>3. 他能看到多少</h2>
+        <div class="privacy" id="privacy">
+          <button data-p="DETAILED" class="on">详细<small>“Doing LeetCode 🧩 · Back in 45 min” + 你的备注</small></button>
+          <button data-p="VAGUE">模糊<small>“In focus mode 🎧 · Back in 45 min”</small></button>
+          <button data-p="TIME_ONLY">只给时间<small>“Busy for a bit ⏳ · Back in 45 min”</small></button>
+        </div>
+      </div>
+      <div id="noteWrap">
+        <h2>4. 备注（可选，只在“详细”模式显示给他）</h2>
+        <input type="text" id="note" maxlength="60" placeholder="比如：two sum 第三遍了">
+      </div>
+      <button class="primary full" id="startBtn">开始</button>
+    </section>
+
+    <!-- 约会计划 -->
+    <section class="card" id="dates"></section>
+
+    <!-- 戳一戳 -->
+    <section class="card">
+      <h2>💛 戳一戳 <span id="pokeCount"></span></h2>
+      <div id="pokes" class="muted">还没有</div>
+      <button class="full ghost hidden" id="readBtn" style="margin-top:8px">全部已读</button>
+    </section>
+
+    <!-- 开车 & 设置 -->
+    <section class="card stack">
+      <div>
+        <h2>🚗 开车（平时由 iPhone 快捷指令自动触发）</h2>
+        <div class="row">
+          <button id="driveStart">模拟：开始开车</button>
+          <button id="driveStop">模拟：停车</button>
+        </div>
+      </div>
+      <div>
+        <h2>🔔 到点提醒</h2>
+        <button class="full" id="notifyBtn">开启通知</button>
+        <p class="muted" id="notifyHint">iPhone 上需要先把这个页面“添加到主屏幕”，再从主屏幕打开才能收到通知。</p>
+      </div>
+      <div>
+        <h2>🔗 给他的链接</h2>
+        <button class="full" id="copyLink">复制链接</button>
+        <p class="muted"><code id="linkText"></code></p>
+      </div>
+      <button class="ghost full" id="logout">退出（清除本机 token）</button>
+    </section>
+
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/avatar.js"></script>
+<script src="/js/dates.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = 'brbOwnerToken';
+  const DURATIONS = [15, 25, 45, 60, 90, 120];
+
+  const store = {
+    get() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return memToken; } },
+    set(v) { memToken = v; try { localStorage.setItem(TOKEN_KEY, v); } catch (e) { /* private mode */ } },
+    clear() { memToken = null; try { localStorage.removeItem(TOKEN_KEY); } catch (e) { } },
+  };
+  let memToken = null;
+
+  const form = { activity: null, minutes: 45, privacy: 'DETAILED' };
+  let state = null;          // last OwnerStatus from the server
+  let notifiedFor = null;    // endAt we already alerted for
+  let datesUI = null;
+
+  // ---------- helpers ----------
+  let toastTimer;
+  function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+  }
+
+  async function api(path, method = 'GET', body) {
+    const res = await fetch('/api/owner' + path, {
+      method,
+      headers: {
+        'Authorization': 'Bearer ' + store.get(),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 401) { store.clear(); showLogin(); throw new Error('unauthorized'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data.error || '出错了'); throw new Error(data.error); }
+    return data;
+  }
+
+  function fmtLeft(ms) {
+    const mins = Math.ceil(ms / 60000);
+    if (mins < 60) return mins + ' 分钟';
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return m ? `${h} 小时 ${m} 分钟` : `${h} 小时`;
+  }
+
+  function fmtTime(iso) {
+    return new Date(iso).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ---------- rendering ----------
+  function render(s) {
+    state = s;
+    const he = s.whatHeSees;
+    document.body.dataset.scene = he.scene === 'SLEEP' ? 'IDLE' : he.scene; // keep my page readable
+    $('stage').dataset.scene = he.scene;
+    Avatar.render($('avatar'), he.scene);
+    $('bubble').textContent = he.emoji;
+    $('heHeadline').textContent = he.headline + (he.note ? ` · “${he.note}”` : '');
+
+    const m = s.manual;
+    let mine = '';
+    if (s.driving) mine += '🚗 正在开车（自动）。';
+    if (m) {
+      const privacyZh = { DETAILED: '详细', VAGUE: '模糊', TIME_ONLY: '只给时间' }[m.privacy];
+      mine += `你的状态：<b>${m.activityLabel}</b>，${fmtTime(m.startAt)} – ${fmtTime(m.endAt)}，${privacyZh}模式`;
+      if (s.driving) mine += '（停车后恢复）';
+    } else if (!s.driving) {
+      mine += '现在没有设置状态。';
+    }
+    $('mine').innerHTML = mine;
+    $('runningActions').classList.toggle('hidden', !m);
+
+    $('pokeCount').textContent = s.unreadPokes ? `（${s.unreadPokes} 个未读）` : '';
+    if (s.unreadPokes) loadPokes(); else renderPokes([]);
+    tick();
+  }
+
+  function tick() {
+    if (!state) return;
+    const he = state.whatHeSees;
+    const m = state.manual;
+    let reply = '';
+    if (he.scene === 'DRIVING') reply = 'Will reply after parking 🚗';
+    else if (he.scene === 'JUST_DONE') reply = 'Replying soon 💬';
+    else if (he.endsAt) {
+      const left = new Date(he.endsAt) - Date.now();
+      reply = left > 0 ? `Back in ${Math.ceil(left / 60000)} min（还剩 ${fmtLeft(left)}）` : 'Any moment now ⏰';
+    } else reply = 'Message anytime 💌';
+    $('heReply').textContent = reply;
+
+    // time's up?
+    if (m && new Date(m.endAt) <= Date.now() && notifiedFor !== m.endAt) {
+      notifiedFor = m.endAt;
+      timeUp();
+    }
+  }
+
+  function timeUp() {
+    const n = state ? state.unreadPokes : 0;
+    $('timeUpPokes').textContent = n ? `还有 ${n} 个戳一戳在等你 💛` : '';
+    $('timeUp').classList.remove('hidden');
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('⏰ 时间到啦', { body: n ? `要回一下消息吗？还有 ${n} 个戳一戳在等你` : '要回一下消息吗？', tag: 'brb' });
+      } catch (e) { /* some browsers need a service worker */ }
+    }
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    refresh();
+  }
+
+  function renderPokes(list) {
+    if (!list.length) {
+      $('pokes').innerHTML = '还没有';
+      $('pokes').className = 'muted';
+      $('readBtn').classList.add('hidden');
+      return;
+    }
+    $('pokes').className = '';
+    $('pokes').innerHTML = '';
+    list.forEach((p) => {
+      const div = document.createElement('div');
+      div.className = 'poke';
+      div.textContent = p.message ? `💛 ${p.message}` : '💛 戳了你一下';
+      const t = document.createElement('time');
+      t.textContent = fmtTime(p.createdAt);
+      div.appendChild(t);
+      $('pokes').appendChild(div);
+    });
+    $('readBtn').classList.remove('hidden');
+  }
+
+  async function loadPokes() {
+    try { renderPokes(await api('/pokes')); } catch (e) { }
+  }
+
+  function renderForm(activities) {
+    $('activities').innerHTML = '';
+    activities.forEach((a) => {
+      const b = document.createElement('button');
+      b.className = 'act';
+      b.innerHTML = `<span class="em">${a.emoji}</span><span>${a.label}</span>`;
+      b.onclick = () => {
+        form.activity = a.id;
+        [...$('activities').children].forEach((c) => c.classList.toggle('on', c === b));
+      };
+      $('activities').appendChild(b);
+    });
+
+    $('durations').innerHTML = '';
+    DURATIONS.forEach((d) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (d === form.minutes ? ' on' : '');
+      b.textContent = d < 60 ? `${d} 分钟` : `${d / 60} 小时`;
+      b.onclick = () => {
+        form.minutes = d;
+        [...$('durations').children].forEach((c) => c.classList.toggle('on', c === b));
+      };
+      $('durations').appendChild(b);
+    });
+
+    [...$('privacy').children].forEach((b) => {
+      b.onclick = () => {
+        form.privacy = b.dataset.p;
+        [...$('privacy').children].forEach((c) => c.classList.toggle('on', c === b));
+        $('noteWrap').style.opacity = form.privacy === 'DETAILED' ? 1 : 0.45;
+      };
+    });
+  }
+
+  // ---------- actions ----------
+  async function refresh() {
+    try { render(await api('/status')); } catch (e) { }
+  }
+
+  $('startBtn').onclick = async () => {
+    if (!form.activity) { toast('先选在做什么'); return; }
+    const s = await api('/status', 'POST', {
+      activity: form.activity, minutes: form.minutes, privacy: form.privacy,
+      note: $('note').value.trim() || null,
+    });
+    $('timeUp').classList.add('hidden');
+    $('note').value = '';
+    render(s);
+    toast('已开始 ✨ 他那边已经更新了');
+  };
+
+  document.querySelectorAll('[data-extend]').forEach((b) => {
+    b.onclick = async () => {
+      const s = await api('/status/extend', 'POST', { minutes: Number(b.dataset.extend) });
+      $('timeUp').classList.add('hidden');
+      render(s);
+      toast(`已续 ${b.dataset.extend} 分钟`);
+    };
+  });
+
+  $('endBtn').onclick = $('timeUpEnd').onclick = async () => {
+    render(await api('/status/end', 'POST'));
+    $('timeUp').classList.add('hidden');
+    toast('已结束，他会看到 “Just finished — replying soon”');
+  };
+
+  $('driveStart').onclick = async () => render(await api('/driving/start', 'POST'));
+  $('driveStop').onclick = async () => render(await api('/driving/stop', 'POST'));
+
+  $('readBtn').onclick = async () => {
+    await api('/pokes/read', 'POST');
+    refresh();
+  };
+
+  $('notifyBtn').onclick = async () => {
+    if (!('Notification' in window)) { toast('这个浏览器不支持通知'); return; }
+    const p = await Notification.requestPermission();
+    toast(p === 'granted' ? '通知已开启 🔔' : '没有获得通知权限');
+    updateNotifyBtn();
+  };
+  function updateNotifyBtn() {
+    const ok = 'Notification' in window && Notification.permission === 'granted';
+    $('notifyBtn').textContent = ok ? '通知已开启 🔔' : '开启通知';
+    $('notifyBtn').disabled = ok;
+  }
+
+  $('copyLink').onclick = async () => {
+    const link = $('linkText').textContent;
+    try { await navigator.clipboard.writeText(link); toast('已复制，发给他吧 💌'); }
+    catch (e) { toast('复制失败，长按下面的链接手动复制'); }
+  };
+
+  $('logout').onclick = () => { store.clear(); location.reload(); };
+
+  // ---------- startup ----------
+  function showLogin() {
+    $('app').classList.add('hidden');
+    $('loginCard').classList.remove('hidden');
+  }
+
+  $('tokenSave').onclick = () => {
+    const v = $('tokenInput').value.trim();
+    if (!v) return;
+    store.set(v);
+    start();
+  };
+
+  async function start() {
+    if (!store.get()) { showLogin(); return; }
+    try {
+      const [activities, key] = await Promise.all([api('/activities'), api('/viewer-key')]);
+      $('loginCard').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      renderForm(activities);
+      $('linkText').textContent = `${location.origin}/?k=${encodeURIComponent(key.key)}`;
+      updateNotifyBtn();
+      if (!datesUI) {
+        datesUI = DatesUI.mount($('dates'), { lang: 'zh', request: api, viewerKey: () => key.key, toast });
+      }
+      datesUI.refresh();
+      await refresh();
+    } catch (e) { /* api() already handled it */ }
+  }
+
+  setInterval(tick, 1000);
+  setInterval(refresh, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  start();
+})();
+</script>
+</body>
+</html>

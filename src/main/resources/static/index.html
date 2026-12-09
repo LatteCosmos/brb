@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>brb ☕</title>
+  <meta name="theme-color" content="#ffeef3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="brb">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="icon" href="/icons/icon-180.png">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-scene="IDLE">
+<main class="wrap">
+  <section class="card" id="statusCard">
+    <div class="eyebrow">
+      <span class="live-dot" id="liveDot"></span>
+      <span id="who">Right now</span>
+    </div>
+
+    <div class="stage" id="stage" data-scene="IDLE">
+      <div class="memoji" id="avatar" aria-hidden="true"></div>
+      <div class="bubble" id="bubble">☁️</div>
+    </div>
+
+    <h1 class="headline" id="headline">Loading…</h1>
+    <p class="caption" id="caption">&nbsp;</p>
+    <p class="note hidden" id="note"></p>
+
+    <div class="reply" id="reply">…</div>
+  </section>
+
+  <section class="card">
+    <button class="primary full" id="pokeBtn">💛 Send a poke</button>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="pokeMsg" maxlength="80" placeholder="Add a little note (optional)">
+    </div>
+    <p class="caption" style="margin:10px 0 0;font-size:13px">
+      Pokes wait quietly until her next break, so they never break her focus.
+    </p>
+  </section>
+
+  <section class="card" id="dates"></section>
+
+  <p class="footer" id="footer">Updates live · no need to refresh</p>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/avatar.js"></script>
+<script src="/js/dates.js"></script>
+<script>
+(function () {
+  const k = new URLSearchParams(location.search).get('k');
+  const $ = (id) => document.getElementById(id);
+
+  const CAPTIONS = {
+    CODING: ['Fighting bugs 🐛', 'Writing Java, drinking coffee ☕', 'Building something cool', 'Negotiating with the compiler'],
+    LEETCODE: ['Solving puzzles for fun (allegedly)', 'Arrays vs. me — round 3', 'Turning coffee into algorithms', 'Just one more test case…'],
+    STUDY: ['Brain at 100% 🧠', 'Uni mode: on', 'Absorbing knowledge', 'Taking notes like a pro'],
+    WORK: ['Busy at the shop', 'Helping customers', 'On shift', 'Selling like a pro'],
+    EATING: ['Refuelling 🍜', 'Snack break', 'Food first, phone later'],
+    SLEEP: ['Recharging 🔋', 'Dreaming in Java', 'Zzz…'],
+    DRIVING: ['Eyes on the road 👀', 'Safety first, messages later'],
+    FOCUS: ['Deep in something', 'Headphones on, world off', 'In the zone'],
+    HIDDEN: ['Busy with something', 'Back soon, promise'],
+    JUST_DONE: ['Coming back to the real world', 'Checking messages now'],
+    IDLE: ['No special plans right now', 'Around and about', 'Free-ish, say hi'],
+  };
+
+  let current = null;
+  let name = 'She';
+
+  if (!k) {
+    $('headline').textContent = 'Link missing its key';
+    $('caption').textContent = 'Ask her for your personal link.';
+    $('reply').textContent = '🔑';
+    $('pokeBtn').disabled = true;
+    return;
+  }
+
+  const url = (path) => `/api/view${path}?k=${encodeURIComponent(k)}`;
+
+  function pickCaption(s) {
+    const list = CAPTIONS[s.scene] || CAPTIONS.IDLE;
+    const seed = (s.scene + (s.endsAt || '') + s.headline).split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    return list[seed % list.length];
+  }
+
+  function render(s) {
+    current = s;
+    document.body.dataset.scene = s.scene;
+    $('stage').dataset.scene = s.scene;
+    Avatar.render($('avatar'), s.scene);
+    $('bubble').textContent = s.emoji;
+    $('headline').textContent = s.headline;
+    $('caption').textContent = pickCaption(s);
+    if (s.note) {
+      $('note').textContent = '“' + s.note + '”';
+      $('note').classList.remove('hidden');
+    } else {
+      $('note').classList.add('hidden');
+    }
+    updateReply();
+  }
+
+  function fmtDuration(ms) {
+    const mins = Math.ceil(ms / 60000);
+    if (mins < 60) return mins + ' min';
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return m ? `${h} h ${m} min` : `${h} h`;
+  }
+
+  function updateReply() {
+    if (!current) return;
+    const el = $('reply');
+    if (current.scene === 'DRIVING') {
+      el.innerHTML = 'Will reply after parking 🚗<small>Driving — no texting at the wheel</small>';
+      return;
+    }
+    if (current.scene === 'JUST_DONE') {
+      el.innerHTML = 'Replying soon 💬';
+      return;
+    }
+    if (!current.endsAt) {
+      el.innerHTML = 'Message anytime 💌';
+      return;
+    }
+    const end = new Date(current.endsAt);
+    const left = end - Date.now();
+    if (left <= 0) {
+      el.innerHTML = 'Any moment now ⏰';
+      return;
+    }
+    const at = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    el.innerHTML = `Back in ${fmtDuration(left)}<small>around ${at}</small>`;
+  }
+
+  function setLive(on) {
+    $('liveDot').classList.toggle('on', on);
+    $('footer').textContent = on ? 'Updates live · no need to refresh' : 'Reconnecting…';
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3200);
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch(url('/status'));
+      if (res.status === 401) {
+        $('headline').textContent = 'This link isn’t valid';
+        $('caption').textContent = 'Ask her for a fresh one.';
+        return;
+      }
+      render(await res.json());
+    } catch (e) { setLive(false); }
+  }
+
+  async function loadProfile() {
+    try {
+      const res = await fetch(url('/profile'));
+      if (res.ok) {
+        name = (await res.json()).name || name;
+        $('who').textContent = name + ' right now';
+        document.title = `What's ${name} up to?`;
+      }
+    } catch (e) { /* keep default */ }
+  }
+
+  function connect() {
+    if (!window.EventSource) { setInterval(refresh, 15000); return; }
+    const es = new EventSource(url('/stream'));
+    es.addEventListener('status', (e) => { render(JSON.parse(e.data)); setLive(true); });
+    es.onopen = () => setLive(true);
+    es.onerror = () => setLive(false); // EventSource retries by itself
+  }
+
+  $('pokeBtn').addEventListener('click', async () => {
+    const btn = $('pokeBtn');
+    btn.disabled = true;
+    try {
+      const res = await fetch(url('/poke'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: $('pokeMsg').value.trim() || null }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(body.error || 'Couldn’t send, try again'); return; }
+      $('pokeMsg').value = '';
+      toast(body.sheIsBusy
+        ? `Delivered 💛 ${name} will see it on her next break`
+        : `Delivered 💛 ${name} should see it soon`);
+    } catch (e) {
+      toast('No connection — try again');
+    } finally {
+      setTimeout(() => { btn.disabled = false; }, 1200);
+    }
+  });
+
+  async function request(path, method = 'GET', body) {
+    const res = await fetch(url(path), {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || 'Something went wrong, try again';
+      toast(msg);
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  let datesUI = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    refresh();
+    if (datesUI) datesUI.refresh();
+  });
+  setInterval(updateReply, 1000);
+
+  refresh();
+  connect();
+  loadProfile().then(() => {
+    datesUI = DatesUI.mount($('dates'), { lang: 'en', request, viewerKey: () => k, toast, meName: name });
+    datesUI.refresh();
+  });
+})();
+</script>
+</body>
+</html>

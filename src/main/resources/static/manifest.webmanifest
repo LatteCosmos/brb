@@ -1,0 +1,12 @@
+{
+  "name": "brb",
+  "short_name": "brb",
+  "description": "What she's up to, and when she'll reply.",
+  "display": "standalone",
+  "background_color": "#fff6e9",
+  "theme_color": "#ffeef3",
+  "icons": [
+    { "src": "/icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
