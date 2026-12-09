@@ -3,6 +3,7 @@ package com.lattecosmos.brb;
 import com.lattecosmos.brb.dates.ContactRepository;
 import com.lattecosmos.brb.dates.DatePlanRepository;
 import com.lattecosmos.brb.persistence.PokeRepository;
+import com.lattecosmos.brb.wishes.WishItemRepository;
 import com.lattecosmos.brb.persistence.StatusRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,8 @@ class ApiIntegrationTest {
     DatePlanRepository dateRepo;
     @Autowired
     ContactRepository contactRepo;
+    @Autowired
+    WishItemRepository wishRepo;
 
     @BeforeEach
     void cleanDatabase() {
@@ -51,6 +54,7 @@ class ApiIntegrationTest {
         pokeRepo.deleteAll();
         dateRepo.deleteAll();
         contactRepo.deleteAll();
+        wishRepo.deleteAll();
     }
 
     private static MockHttpServletRequestBuilder asOwner(MockHttpServletRequestBuilder b) {
@@ -202,5 +206,58 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.him").doesNotExist());
         mvc.perform(asViewer(json(put("/api/view/contacts"), "{\"me\":\"not-an-email\"}")))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- someday list ----------
+
+    private long idFrom(String json) {
+        return Long.parseLong(json.replaceAll(".*\"id\":(\\d+).*", "$1"));
+    }
+
+    @Test
+    void someday_heAddsSheLikes_bothWant_thenDone() throws Exception {
+        String body = mvc.perform(asViewer(json(post("/api/view/wishes"), "{\"title\":\"Melbourne\",\"emoji\":\"✈️\"}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.likedByHim").value(true))
+                .andExpect(jsonPath("$.likedByMe").value(false))
+                .andExpect(jsonPath("$.bothWant").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long id = idFrom(body);
+
+        mvc.perform(asOwner(post("/api/owner/wishes/" + id + "/like")))
+                .andExpect(jsonPath("$.bothWant").value(true));
+
+        mvc.perform(asOwner(post("/api/owner/wishes/" + id + "/done")))
+                .andExpect(jsonPath("$.done").value(true));
+
+        mvc.perform(asViewer(get("/api/view/wishes")))
+                .andExpect(jsonPath("$[0].title").value("Melbourne"))
+                .andExpect(jsonPath("$[0].done").value(true));
+    }
+
+    @Test
+    void someday_openItemsComeBeforeDoneOnes() throws Exception {
+        long zoo = idFrom(mvc.perform(asOwner(json(post("/api/owner/wishes"), "{\"title\":\"Zoo\"}")))
+                .andReturn().getResponse().getContentAsString());
+        mvc.perform(asOwner(json(post("/api/owner/wishes"), "{\"title\":\"Beach\"}"))).andExpect(status().isOk());
+        mvc.perform(asOwner(post("/api/owner/wishes/" + zoo + "/done"))).andExpect(status().isOk());
+
+        mvc.perform(asOwner(get("/api/owner/wishes")))
+                .andExpect(jsonPath("$[0].title").value("Beach"))
+                .andExpect(jsonPath("$[1].title").value("Zoo"));
+    }
+
+    @Test
+    void someday_validationAndDelete() throws Exception {
+        mvc.perform(asViewer(json(post("/api/view/wishes"), "{\"title\":\"  \"}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Write a place or idea"));
+
+        long id = idFrom(mvc.perform(asViewer(json(post("/api/view/wishes"), "{\"title\":\"Zoo\"}")))
+                .andReturn().getResponse().getContentAsString());
+        mvc.perform(asOwner(delete("/api/owner/wishes/" + id))).andExpect(status().isNoContent());
+        mvc.perform(asOwner(delete("/api/owner/wishes/" + id)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("That item doesn't exist anymore"));
     }
 }

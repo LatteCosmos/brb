@@ -45,6 +45,8 @@
 
   <section class="card" id="dates"></section>
 
+  <section class="card" id="wishes"></section>
+
   <p class="footer" id="footer">Updates live · no need to refresh</p>
 </main>
 
@@ -52,6 +54,7 @@
 
 <script src="/js/avatar.js"></script>
 <script src="/js/dates.js"></script>
+<script src="/js/wishes.js"></script>
 <script>
 (function () {
   const k = new URLSearchParams(location.search).get('k');
@@ -206,11 +209,18 @@
   });
 
   async function request(path, method = 'GET', body) {
-    const res = await fetch(url(path), {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+      res = await fetch(url(path), {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      const msg = 'Can’t reach the server right now, try again in a moment';
+      toast(msg);
+      throw new Error(msg);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = data.error || 'Something went wrong, try again';
@@ -221,10 +231,12 @@
   }
 
   let datesUI = null;
+  let wishesUI = null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     refresh();
     if (datesUI) datesUI.refresh();
+    if (wishesUI) wishesUI.refresh();
   });
   setInterval(updateReply, 1000);
 
@@ -233,6 +245,11 @@
   loadProfile().then(() => {
     datesUI = DatesUI.mount($('dates'), { lang: 'en', request, viewerKey: () => k, toast, meName: name });
     datesUI.refresh();
+    wishesUI = WishesUI.mount($('wishes'), {
+      lang: 'en', side: 'view', request, toast, otherName: name,
+      onPlan: (title) => datesUI.planFor(title),
+    });
+    wishesUI.refresh();
   });
 })();
 </script>

@@ -191,7 +191,7 @@
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
-    $('.open-form').addEventListener('click', () => {
+    function openForm(prefillTitle) {
       form.classList.remove('hidden');
       $('.open-form').classList.add('hidden');
       const when = form.elements.when;
@@ -202,8 +202,16 @@
         d.setHours(18, 30, 0, 0);
         when.value = localInputValue(d);
       }
-      form.elements.title.focus();
-    });
+      if (prefillTitle) {
+        form.elements.title.value = prefillTitle;
+        root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => when.focus(), 400);
+      } else {
+        form.elements.title.focus();
+      }
+    }
+
+    $('.open-form').addEventListener('click', () => openForm());
 
     $('.close-form').addEventListener('click', () => {
       form.classList.add('hidden');
@@ -267,6 +275,8 @@
 
     return {
       refresh() { updateSubscribeLink(); load(); loadEmails(); },
+      /** Opens the "new date" form with a title already filled in (used by the someday list). */
+      planFor(title) { openForm(title); },
     };
   }
 

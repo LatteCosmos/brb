@@ -112,6 +112,9 @@
     <!-- 约会计划 -->
     <section class="card" id="dates"></section>
 
+    <!-- 以后一起去 -->
+    <section class="card" id="wishes"></section>
+
     <!-- 戳一戳 -->
     <section class="card">
       <h2>💛 戳一戳 <span id="pokeCount"></span></h2>
@@ -148,6 +151,7 @@
 
 <script src="/js/avatar.js"></script>
 <script src="/js/dates.js"></script>
+<script src="/js/wishes.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -165,6 +169,7 @@
   let state = null;          // last OwnerStatus from the server
   let notifiedFor = null;    // endAt we already alerted for
   let datesUI = null;
+  let wishesUI = null;
 
   // ---------- helpers ----------
   let toastTimer;
@@ -176,14 +181,21 @@
   }
 
   async function api(path, method = 'GET', body) {
-    const res = await fetch('/api/owner' + path, {
-      method,
-      headers: {
-        'Authorization': 'Bearer ' + store.get(),
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+      res = await fetch('/api/owner' + path, {
+        method,
+        headers: {
+          'Authorization': 'Bearer ' + store.get(),
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      const msg = '连不上服务器，稍等一下再试';
+      toast(msg);
+      throw new Error(msg);
+    }
     if (res.status === 401) { store.clear(); showLogin(); throw new Error('unauthorized'); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { toast(data.error || '出错了'); throw new Error(data.error); }
@@ -405,8 +417,13 @@
       updateNotifyBtn();
       if (!datesUI) {
         datesUI = DatesUI.mount($('dates'), { lang: 'zh', request: api, viewerKey: () => key.key, toast });
+        wishesUI = WishesUI.mount($('wishes'), {
+          lang: 'zh', side: 'owner', request: api, toast,
+          onPlan: (title) => datesUI.planFor(title),
+        });
       }
       datesUI.refresh();
+      wishesUI.refresh();
       await refresh();
     } catch (e) { /* api() already handled it */ }
   }

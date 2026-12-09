@@ -1,11 +1,16 @@
 # brb ☕
 
+<<<<<<< HEAD
 A small, playful live status page. If u opens a link and sees my avatar showing what I'm up to (coding, LeetCode, studying, driving…) and, most importantly, **when I'll be back to reply**.
+=======
+A small, playful live status page. U opens a link and sees my avatar showing what I'm up to (coding, LeetCode, studying, driving…) and, most importantly, **when I'll be back to reply**.
+>>>>>>> 00c0ac2 (Added a new feature called Wish List)
 
 - **Manual by design.** I choose what to share and for how long. The one exception is driving, which is set automatically by an iPhone Focus automation, because I shouldn't touch my phone at the wheel.
 - **Privacy levels.** For each status I choose `DETAILED` ("Doing LeetCode 🧩"), `VAGUE` ("In focus mode 🎧") or `TIME_ONLY` ("Busy for a bit ⏳"). Filtering happens **on the server**, so hidden details never reach the browser.
 - **Pokes without interruptions.** U can send a "thinking of you" poke. It is stored and shown on my next break.
 - **Live.** The viewer page updates instantly over Server-Sent Events.
+- **Someday list.** Places and ideas we both want to try but haven't scheduled yet. Either of us can add one, the other taps "Me too", and "Plan it" turns it into a date plan.
 - **Date plans.** Either of us can add a date. We both get an email with an `.ics` attachment, plus reminders the day before and 2 hours before. Plans can be added one by one (Apple / Google Calendar) or through a subscribable calendar feed that stays in sync.
 
 ## Tech
@@ -69,6 +74,8 @@ Date plans (both prefixes: `/api/owner/...` acts as me, `/api/view/...` acts as 
 | DELETE | `/dates/{id}` | – |
 | GET | `/dates/{id}/ics` · `/calendar.ics` (subscribable feed) | – |
 | GET / PUT | `/contacts` | `{"me":"…","him":"…"}` |
+
+Someday list (same two prefixes): `GET/POST /wishes` (`{"title":"Zoo","emoji":"🦒"}`), `POST /wishes/{id}/like`, `POST /wishes/{id}/done`, `DELETE /wishes/{id}`
 
 Activities: `CODING, LEETCODE, STUDY, WORK, EATING, SLEEP`
 
