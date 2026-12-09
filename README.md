@@ -1,10 +1,6 @@
 # brb ☕
 
-<<<<<<< HEAD
 A small, playful live status page. If u opens a link and sees my avatar showing what I'm up to (coding, LeetCode, studying, driving…) and, most importantly, **when I'll be back to reply**.
-=======
-A small, playful live status page. U opens a link and sees my avatar showing what I'm up to (coding, LeetCode, studying, driving…) and, most importantly, **when I'll be back to reply**.
->>>>>>> 00c0ac2 (Added a new feature called Wish List)
 
 - **Manual by design.** I choose what to share and for how long. The one exception is driving, which is set automatically by an iPhone Focus automation, because I shouldn't touch my phone at the wheel.
 - **Privacy levels.** For each status I choose `DETAILED` ("Doing LeetCode 🧩"), `VAGUE` ("In focus mode 🎧") or `TIME_ONLY` ("Busy for a bit ⏳"). Filtering happens **on the server**, so hidden details never reach the browser.
